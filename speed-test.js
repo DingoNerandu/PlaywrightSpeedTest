@@ -275,6 +275,18 @@ function printResults(results) {
 
     resourceTable.sort((a, b) => a.Type.localeCompare(b.Type) || a.Resource.localeCompare(b.Resource));
 
+    const totalRow = { 'Resource': 'TOTAL', 'Type': '-' };
+    validResults.forEach(r => {
+        let sum = 0;
+        resourceTable.forEach(row => {
+            if (typeof row[r.name] === 'number') {
+                sum += row[r.name];
+            }
+        });
+        totalRow[r.name] = sum;
+    });
+    resourceTable.push(totalRow);
+
     const columns = ['Resource', 'Type', ...validResults.map(r => r.name)];
     console.table(resourceTable, columns);
 
@@ -298,6 +310,7 @@ function generateHtmlReport(validResults, resourceTable, columns) {
     th.asc::after { content: ' \\25B2'; font-size: 0.8em; }
     th.desc::after { content: ' \\25BC'; font-size: 0.8em; }
     .num { text-align: right; font-family: monospace; }
+    tfoot td { font-weight: bold; background-color: #f4f4f4; border-top: 2px solid #ccc; }
 </style>
 </head>
 <body>
@@ -344,7 +357,14 @@ function generateHtmlReport(validResults, resourceTable, columns) {
     </thead>
     <tbody>
 `;
-    resourceTable.forEach(row => {
+    const dataRows = resourceTable[resourceTable.length - 1]?.Resource === 'TOTAL' 
+        ? resourceTable.slice(0, -1) 
+        : resourceTable;
+    const totalRow = resourceTable[resourceTable.length - 1]?.Resource === 'TOTAL' 
+        ? resourceTable[resourceTable.length - 1] 
+        : null;
+
+    dataRows.forEach(row => {
         html += `        <tr>\n`;
         columns.forEach(col => {
             const val = row[col];
@@ -354,15 +374,26 @@ function generateHtmlReport(validResults, resourceTable, columns) {
         html += `        </tr>\n`;
     });
 
-    html += `    </tbody>
-</table>
+    html += `    </tbody>\n`;
+
+    if (totalRow) {
+        html += `    <tfoot>\n        <tr>\n`;
+        columns.forEach(col => {
+            const val = totalRow[col];
+            const isNum = typeof val === 'number';
+            html += `            <td class="${isNum ? 'num' : ''}" title="${String(val).replace(/"/g, '&quot;')}">${val}</td>\n`;
+        });
+        html += `        </tr>\n    </tfoot>\n`;
+    }
+
+    html += `</table>
 </div>
 
 <script>
 function sortTable(tableId) {
     const table = document.getElementById(tableId);
     if (!table) return;
-    const headers = table.querySelectorAll('th');
+    const headers = table.querySelectorAll('thead th');
     
     headers.forEach((header, index) => {
         header.addEventListener('click', () => {
