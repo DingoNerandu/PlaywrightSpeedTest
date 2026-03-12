@@ -8,8 +8,8 @@
     h1, h2 { color: #222; }
     .table-container { overflow-x: auto; background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 2rem; }
     table { border-collapse: collapse; width: 100%; white-space: nowrap; }
-    th, td { border: 1px solid #eee; padding: 12px; text-align: left; }
-    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; }
+    th, td { border: 1px solid #eee; padding: 12px; text-align: left; max-width: 600px; overflow: hidden; text-overflow: ellipsis; }
+    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; resize: horizontal; overflow: auto; min-width: 100px; }
     th:hover { background-color: #e4e4e4; }
     th.asc::after { content: ' \25B2'; font-size: 0.8em; }
     th.desc::after { content: ' \25BC'; font-size: 0.8em; }
@@ -34,23 +34,23 @@
     <tbody>
         <tr>
             <td>Playwright (Headless, Bundled)</td>
-            <td class="num">400</td>
-            <td class="num">420</td>
-            <td class="num">24</td>
-            <td class="num">400</td>
+            <td class="num">293</td>
+            <td class="num">308</td>
+            <td class="num">14</td>
+            <td class="num">293</td>
         </tr>
         <tr>
             <td>Playwright (Windowed, Bundled)</td>
-            <td class="num">287</td>
-            <td class="num">324</td>
-            <td class="num">14</td>
-            <td class="num">286</td>
+            <td class="num">279</td>
+            <td class="num">320</td>
+            <td class="num">13</td>
+            <td class="num">279</td>
         </tr>
         <tr>
             <td>Real Microsoft Edge (Windowed)</td>
-            <td class="num">42</td>
-            <td class="num">160</td>
-            <td class="num">20</td>
+            <td class="num">41</td>
+            <td class="num">168</td>
+            <td class="num">16</td>
             <td class="num">41</td>
         </tr>
     </tbody>
@@ -71,11 +71,11 @@
     </thead>
     <tbody>
         <tr>
-            <td class="">/favicon.ico</td>
-            <td class="">other</td>
-            <td class="">-</td>
-            <td class="num">15</td>
-            <td class="num">15</td>
+            <td class="" title="https://example.com/favicon.ico">https://example.com/favicon.ico</td>
+            <td class="" title="other">other</td>
+            <td class="" title="-">-</td>
+            <td class="num" title="17">17</td>
+            <td class="num" title="12">12</td>
         </tr>
     </tbody>
 </table>

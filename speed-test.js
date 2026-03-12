@@ -249,22 +249,10 @@ function printResults(results) {
         }
     });
 
-    const maxUrlLen = 50;
-    const shortenUrl = (u) => {
-        try {
-            const parsed = new URL(u);
-            const path = parsed.pathname + parsed.search;
-            const fullPath = path || '/';
-            return fullPath.length > maxUrlLen ? fullPath.substring(0, maxUrlLen - 3) + '...' : fullPath;
-        } catch (e) {
-            return u.length > maxUrlLen ? u.substring(0, maxUrlLen - 3) + '...' : u;
-        }
-    };
-
     const resourceTable = [];
     Array.from(allUrls).forEach(url => {
         const row = {
-            'Resource': shortenUrl(url),
+            'Resource': url,
             'Type': 'unknown'
         };
 
@@ -304,8 +292,8 @@ function generateHtmlReport(validResults, resourceTable, columns) {
     h1, h2 { color: #222; }
     .table-container { overflow-x: auto; background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 2rem; }
     table { border-collapse: collapse; width: 100%; white-space: nowrap; }
-    th, td { border: 1px solid #eee; padding: 12px; text-align: left; }
-    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; }
+    th, td { border: 1px solid #eee; padding: 12px; text-align: left; max-width: 600px; overflow: hidden; text-overflow: ellipsis; }
+    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; resize: horizontal; overflow: auto; min-width: 100px; }
     th:hover { background-color: #e4e4e4; }
     th.asc::after { content: ' \\25B2'; font-size: 0.8em; }
     th.desc::after { content: ' \\25BC'; font-size: 0.8em; }
@@ -361,7 +349,7 @@ function generateHtmlReport(validResults, resourceTable, columns) {
         columns.forEach(col => {
             const val = row[col];
             const isNum = typeof val === 'number';
-            html += `            <td class="${isNum ? 'num' : ''}">${val}</td>\n`;
+            html += `            <td class="${isNum ? 'num' : ''}" title="${String(val).replace(/"/g, '&quot;')}">${val}</td>\n`;
         });
         html += `        </tr>\n`;
     });
