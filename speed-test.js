@@ -1,4 +1,6 @@
 const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
 
 /**
  * Browsers launch options configuration.
@@ -42,6 +44,12 @@ async function extractPerformanceMetrics(page) {
         const nav = window.performance.getEntriesByType('navigation')[0];
         const fcp = window.perfData?.fcp || 0;
 
+        const resources = window.performance.getEntriesByType('resource').map(r => ({
+            name: r.name,
+            duration: r.duration,
+            initiatorType: r.initiatorType
+        }));
+
         if (!nav) return null;
 
         return {
@@ -49,6 +57,7 @@ async function extractPerformanceMetrics(page) {
             FCP: fcp,
             DCL: nav.domContentLoadedEventEnd - nav.startTime,
             Load: nav.loadEventEnd - nav.startTime,
+            resources
         };
     });
 }
@@ -88,13 +97,36 @@ function calculateAverages(name, results) {
     const count = results.length;
     const avg = (key) => Math.round(results.reduce((acc, r) => acc + r[key], 0) / count);
 
+    const resourceMap = new Map();
+    results.forEach(run => {
+        if (run.resources) {
+            run.resources.forEach(res => {
+                if (!resourceMap.has(res.name)) {
+                    resourceMap.set(res.name, { sum: 0, count: 0, type: res.initiatorType });
+                }
+                const entry = resourceMap.get(res.name);
+                entry.sum += res.duration;
+                entry.count += 1;
+            });
+        }
+    });
+
+    const resources = {};
+    resourceMap.forEach((val, key) => {
+        resources[key] = {
+            duration: Math.round(val.sum / val.count),
+            type: val.type
+        };
+    });
+
     return {
         name,
         'Load (ms)': avg('Load'),
         'FCP (ms)': avg('FCP'),
         'TTFB (ms)': avg('TTFB'),
         'DCL (ms)': avg('DCL'),
-        'Status': 'OK'
+        'Status': 'OK',
+        resources
     };
 }
 
@@ -197,14 +229,192 @@ async function main() {
  * Prints the final table of averages and the legend.
  */
 function printResults(results) {
+    const validResults = results.filter(r => !r.error);
+
     console.log('\n--- Final Average Results ---');
-    console.table(results.filter(r => !r.error), ['name', 'Load (ms)', 'FCP (ms)', 'TTFB (ms)', 'DCL (ms)']);
+    console.table(validResults, ['name', 'Load (ms)', 'FCP (ms)', 'TTFB (ms)', 'DCL (ms)']);
 
     console.log('\nLegend:');
     console.log(' TTFB = Time to First Byte');
     console.log(' FCP  = First Contentful Paint');
     console.log(' DCL  = DOMContentLoaded');
     console.log(' Load = Window Load Event');
+
+    console.log('\n--- Individual Network Requests (Average Duration in ms) ---');
+
+    const allUrls = new Set();
+    validResults.forEach(r => {
+        if (r.resources) {
+            Object.keys(r.resources).forEach(url => allUrls.add(url));
+        }
+    });
+
+    const maxUrlLen = 50;
+    const shortenUrl = (u) => {
+        try {
+            const parsed = new URL(u);
+            const path = parsed.pathname + parsed.search;
+            const fullPath = path || '/';
+            return fullPath.length > maxUrlLen ? fullPath.substring(0, maxUrlLen - 3) + '...' : fullPath;
+        } catch (e) {
+            return u.length > maxUrlLen ? u.substring(0, maxUrlLen - 3) + '...' : u;
+        }
+    };
+
+    const resourceTable = [];
+    Array.from(allUrls).forEach(url => {
+        const row = {
+            'Resource': shortenUrl(url),
+            'Type': 'unknown'
+        };
+
+        for (const r of validResults) {
+            if (r.resources && r.resources[url]) {
+                row['Type'] = r.resources[url].type || 'unknown';
+                break;
+            }
+        }
+
+        for (const r of validResults) {
+            if (r.resources && r.resources[url]) {
+                row[r.name] = r.resources[url].duration;
+            } else {
+                row[r.name] = '-';
+            }
+        }
+        resourceTable.push(row);
+    });
+
+    resourceTable.sort((a, b) => a.Type.localeCompare(b.Type) || a.Resource.localeCompare(b.Resource));
+
+    const columns = ['Resource', 'Type', ...validResults.map(r => r.name)];
+    console.table(resourceTable, columns);
+
+    generateHtmlReport(validResults, resourceTable, columns);
+}
+
+function generateHtmlReport(validResults, resourceTable, columns) {
+    let html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Speed Test Results</title>
+<style>
+    body { font-family: sans-serif; margin: 2rem; background: #f9f9f9; color: #333; }
+    h1, h2 { color: #222; }
+    .table-container { overflow-x: auto; background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 2rem; }
+    table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+    th, td { border: 1px solid #eee; padding: 12px; text-align: left; }
+    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; }
+    th:hover { background-color: #e4e4e4; }
+    th.asc::after { content: ' \\25B2'; font-size: 0.8em; }
+    th.desc::after { content: ' \\25BC'; font-size: 0.8em; }
+    .num { text-align: right; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Performance Speed Test Results</h1>
+
+<h2>Average Results</h2>
+<div class="table-container">
+<table id="avgTable">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Load (ms)</th>
+            <th>FCP (ms)</th>
+            <th>TTFB (ms)</th>
+            <th>DCL (ms)</th>
+        </tr>
+    </thead>
+    <tbody>
+`;
+    validResults.forEach(r => {
+        html += `        <tr>
+            <td>${r.name}</td>
+            <td class="num">${r['Load (ms)']}</td>
+            <td class="num">${r['FCP (ms)']}</td>
+            <td class="num">${r['TTFB (ms)']}</td>
+            <td class="num">${r['DCL (ms)']}</td>
+        </tr>\n`;
+    });
+
+    html += `    </tbody>
+</table>
+</div>
+
+<h2>Individual Network Requests (ms)</h2>
+<div class="table-container">
+<table id="resTable">
+    <thead>
+        <tr>
+`;
+    columns.forEach(col => {
+        html += `            <th>${col}</th>\n`;
+    });
+    html += `        </tr>
+    </thead>
+    <tbody>
+`;
+    resourceTable.forEach(row => {
+        html += `        <tr>\n`;
+        columns.forEach(col => {
+            const val = row[col];
+            const isNum = typeof val === 'number';
+            html += `            <td class="${isNum ? 'num' : ''}">${val}</td>\n`;
+        });
+        html += `        </tr>\n`;
+    });
+
+    html += `    </tbody>
+</table>
+</div>
+
+<script>
+function sortTable(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const headers = table.querySelectorAll('th');
+    
+    headers.forEach((header, index) => {
+        header.addEventListener('click', () => {
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const isAsc = header.classList.contains('asc');
+            
+            headers.forEach(h => h.classList.remove('asc', 'desc'));
+            header.classList.add(isAsc ? 'desc' : 'asc');
+            
+            rows.sort((a, b) => {
+                const aText = a.children[index].textContent.trim();
+                const bText = b.children[index].textContent.trim();
+                
+                const aNum = parseFloat(aText);
+                const bNum = parseFloat(bText);
+                
+                if (!isNaN(aNum) && !isNaN(bNum) && aText !== '-' && bText !== '-') {
+                    return isAsc ? bNum - aNum : aNum - bNum;
+                }
+                if (aText === '-' && bText !== '-') return isAsc ? -1 : 1;
+                if (bText === '-' && aText !== '-') return isAsc ? 1 : -1;
+                
+                return isAsc ? bText.localeCompare(aText) : aText.localeCompare(bText);
+            });
+            
+            tbody.append(...rows);
+        });
+    });
+}
+
+sortTable('avgTable');
+sortTable('resTable');
+</script>
+</body>
+</html>`;
+
+    const outputPath = path.join(process.cwd(), 'speed-test-results.html');
+    fs.writeFileSync(outputPath, html, 'utf-8');
+    console.log(`\nDetailed HTML report saved to: ${outputPath}\n`);
 }
 
 main().catch(error => {

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Speed Test Results</title>
+<style>
+    body { font-family: sans-serif; margin: 2rem; background: #f9f9f9; color: #333; }
+    h1, h2 { color: #222; }
+    .table-container { overflow-x: auto; background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 2rem; }
+    table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+    th, td { border: 1px solid #eee; padding: 12px; text-align: left; }
+    th { cursor: pointer; background-color: #f4f4f4; user-select: none; position: relative; }
+    th:hover { background-color: #e4e4e4; }
+    th.asc::after { content: ' \25B2'; font-size: 0.8em; }
+    th.desc::after { content: ' \25BC'; font-size: 0.8em; }
+    .num { text-align: right; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Performance Speed Test Results</h1>
+
+<h2>Average Results</h2>
+<div class="table-container">
+<table id="avgTable">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Load (ms)</th>
+            <th>FCP (ms)</th>
+            <th>TTFB (ms)</th>
+            <th>DCL (ms)</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Playwright (Headless, Bundled)</td>
+            <td class="num">400</td>
+            <td class="num">420</td>
+            <td class="num">24</td>
+            <td class="num">400</td>
+        </tr>
+        <tr>
+            <td>Playwright (Windowed, Bundled)</td>
+            <td class="num">287</td>
+            <td class="num">324</td>
+            <td class="num">14</td>
+            <td class="num">286</td>
+        </tr>
+        <tr>
+            <td>Real Microsoft Edge (Windowed)</td>
+            <td class="num">42</td>
+            <td class="num">160</td>
+            <td class="num">20</td>
+            <td class="num">41</td>
+        </tr>
+    </tbody>
+</table>
+</div>
+
+<h2>Individual Network Requests (ms)</h2>
+<div class="table-container">
+<table id="resTable">
+    <thead>
+        <tr>
+            <th>Resource</th>
+            <th>Type</th>
+            <th>Playwright (Headless, Bundled)</th>
+            <th>Playwright (Windowed, Bundled)</th>
+            <th>Real Microsoft Edge (Windowed)</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td class="">/favicon.ico</td>
+            <td class="">other</td>
+            <td class="">-</td>
+            <td class="num">15</td>
+            <td class="num">15</td>
+        </tr>
+    </tbody>
+</table>
+</div>
+
+<script>
+function sortTable(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const headers = table.querySelectorAll('th');
+    
+    headers.forEach((header, index) => {
+        header.addEventListener('click', () => {
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const isAsc = header.classList.contains('asc');
+            
+            headers.forEach(h => h.classList.remove('asc', 'desc'));
+            header.classList.add(isAsc ? 'desc' : 'asc');
+            
+            rows.sort((a, b) => {
+                const aText = a.children[index].textContent.trim();
+                const bText = b.children[index].textContent.trim();
+                
+                const aNum = parseFloat(aText);
+                const bNum = parseFloat(bText);
+                
+                if (!isNaN(aNum) && !isNaN(bNum) && aText !== '-' && bText !== '-') {
+                    return isAsc ? bNum - aNum : aNum - bNum;
+                }
+                if (aText === '-' && bText !== '-') return isAsc ? -1 : 1;
+                if (bText === '-' && aText !== '-') return isAsc ? 1 : -1;
+                
+                return isAsc ? bText.localeCompare(aText) : aText.localeCompare(bText);
+            });
+            
+            tbody.append(...rows);
+        });
+    });
+}
+
+sortTable('avgTable');
+sortTable('resTable');
+</script>
+</body>
+</html>
